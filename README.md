@@ -19,7 +19,8 @@ and policies are all explicit objects, so you can read exactly how each algorith
 - `src/building_blocks/` — the core objects: `State`, `ProbabilisticAction`, `MarkovDecisionProcess`,
   `Policy`, `ValueFunction`, `QFunction`.
 - `src/dynamic_programming/` — planning algorithms (value iteration, policy iteration).
-- `src/monte_carlo/` — model-free prediction and control.
+- `src/monte_carlo/` — model-free prediction, and control that estimates values from episodes but
+  improves the policy with the transition model.
 - `src/factories/` — convenience factories for building states and actions.
 - `src/problems/gridworld.py` — the classic 3x4 grid world used by the tests, with stochastic movement
   (0.8 intended direction, 0.1 each perpendicular), a +100 terminal state and a -100 terminal state.
@@ -51,7 +52,8 @@ mdp = GridWorld.get_game()
 policy, mdp = PolicyHelpers.policy_iteration_sutton(mdp, discount_factor=0.9)
 ```
 
-Or model-free, with Monte Carlo control:
+Or with Monte Carlo control, which learns state values from sampled episodes. Its greedy improvement step
+still reads the transition probabilities, so it is not fully model-free:
 
 ```python
 from src.problems.gridworld import GridWorld
