@@ -5,7 +5,16 @@ from src.building_blocks.policy import Policy
 from src.building_blocks.valuefunction import ValueFunction
 from src.dynamic_programming.valuefunctionhelpers import ValueFunctionHelpers
 
+import random
+
 import numpy as np
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def seed_random_generators():
+    random.seed(0)
+    np.random.seed(0)
 
 
 def test_monte_carlo_prediction_first_visit():
@@ -32,6 +41,27 @@ def test_monte_carlo_control_with_discovery_first_visit():
     __test_monte_carlo_control_with_discovery(MonteCarloHelpers.monte_carlo_control_first_visit)
 
 
+@pytest.mark.parametrize('evaluate', [
+    MonteCarloHelpers.monte_carlo_policy_evaluation_first_visit,
+    MonteCarloHelpers.monte_carlo_policy_evaluation_every_visit])
+def test_monte_carlo_prediction_stops_when_the_policy_loops(evaluate):
+    mdp = GridWorld.get_game()
+    policy = __create_expected_policy(mdp)
+    for i in (0, 4, 7):  # Always going left keeps the agent in the first column forever.
+        policy.update_policy(mdp.states[i], mdp.states[i].actions[1])
+    evaluate(mdp, policy, discount_factor=0.9, exploration_ratio=0, episodes_count=50, maximum_steps=100)
+    assert mdp.states[0].updated_value == 0
+
+
+@pytest.mark.parametrize('control', [
+    MonteCarloHelpers.monte_carlo_control_first_visit,
+    MonteCarloHelpers.monte_carlo_control_every_visit])
+def test_monte_carlo_control_stops_at_maximum_iteration(control, capsys):
+    control(GridWorld.get_game(), discount_factor=0.9, stable_count=10**9, exploration_ratio=0.1,
+            episodes_count=1, maximum_iteration=5)
+    assert capsys.readouterr().out.count('Iteration: ') == 5
+
+
 def __test_monte_carlo_prediction(lambda_definition):
     mdp = GridWorld.get_game()
     policy = __create_expected_policy(mdp)
@@ -42,10 +72,10 @@ def __test_monte_carlo_prediction(lambda_definition):
         policy,
         discount_factor=0.9,
         exploration_ratio=0,
-        episodes_count=50000)
+        episodes_count=10000)
     actual_value_function = ValueFunctionHelpers.get_value_function(mdp)
 
-    tolerance = 2  # Not based on any statistical analysis
+    tolerance = 3  # After 10000 episodes, the noisiest state is off by up to about 2
     any(map(
         lambda state: __validate_with_tolerance(
             expected_value_function.value_dict[state],

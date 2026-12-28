@@ -86,7 +86,7 @@ class GridWorld:
             np.array(
                 [np.array([state9, state5, state8]),
                  np.array([state8, state5, state8]),
-                 np.array([state5, state9, state5]),
+                 np.array([state5, state9, state8]),
                  np.array([state8, state9, state8])]))
 
         GridWorld.__add_state_transitions(
