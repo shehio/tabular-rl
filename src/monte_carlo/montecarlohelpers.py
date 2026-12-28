@@ -16,7 +16,9 @@ class MonteCarloHelpers:
             discount_factor: float,
             stable_count: int,
             exploration_ratio: float,
-            episodes_count: int) -> Policy:
+            episodes_count: int,
+            maximum_iteration: int = 1000,
+            maximum_steps: int = 1000) -> Policy:
 
         return MonteCarloHelpers.__monte_carlo_control_common(
             mdp,
@@ -24,7 +26,9 @@ class MonteCarloHelpers:
             discount_factor,
             exploration_ratio,
             stable_count,
-            episodes_count)
+            episodes_count,
+            maximum_iteration,
+            maximum_steps)
 
     @staticmethod  # Solving the control problem.
     def monte_carlo_control_first_visit(
@@ -32,7 +36,9 @@ class MonteCarloHelpers:
             discount_factor: float,
             stable_count: int,
             exploration_ratio: float,
-            episodes_count: int) -> Policy:
+            episodes_count: int,
+            maximum_iteration: int = 1000,
+            maximum_steps: int = 1000) -> Policy:
 
         return MonteCarloHelpers.__monte_carlo_control_common(
             mdp,
@@ -40,7 +46,9 @@ class MonteCarloHelpers:
             discount_factor,
             exploration_ratio,
             stable_count,
-            episodes_count)
+            episodes_count,
+            maximum_iteration,
+            maximum_steps)
 
     @staticmethod  # Solving the prediction problem.
     def monte_carlo_policy_evaluation_every_visit(
@@ -48,7 +56,8 @@ class MonteCarloHelpers:
             policy: Policy,
             discount_factor: float,
             exploration_ratio: float,
-            episodes_count: int) -> MarkovDecisionProcess:
+            episodes_count: int,
+            maximum_steps: int = 1000) -> MarkovDecisionProcess:
 
         global_counts_dict = {}
         rewards_dict = {}
@@ -57,7 +66,8 @@ class MonteCarloHelpers:
             mdp, states_stack, counts_dict, rewards, terminal_state = MonteCarloHelpers.__perform_episode(
                 mdp,
                 policy,
-                exploration_ratio)
+                exploration_ratio,
+                maximum_steps)
             terminal_reward = terminal_state.updated_value
             MonteCarloHelpers.__absorb_dict(global_counts_dict, counts_dict)
 
@@ -79,7 +89,8 @@ class MonteCarloHelpers:
             policy: Policy,
             discount_factor: float,
             exploration_ratio: float,
-            episodes_count: int) -> MarkovDecisionProcess:
+            episodes_count: int,
+            maximum_steps: int = 1000) -> MarkovDecisionProcess:
 
         global_counts_dict = {}
         rewards_dict = {}
@@ -89,7 +100,8 @@ class MonteCarloHelpers:
             mdp, states_stack, local_counts_dict, rewards, terminal_state = MonteCarloHelpers.__perform_episode(
                 mdp,
                 policy,
-                exploration_ratio)
+                exploration_ratio,
+                maximum_steps)
             terminal_reward = terminal_state.updated_value
 
             while len(states_stack) > 0:
@@ -119,17 +131,20 @@ class MonteCarloHelpers:
             discount_factor,
             exploration_ratio,
             stable_count,
-            episodes_count):
+            episodes_count,
+            maximum_iteration,
+            maximum_steps):
         new_policy = old_policy = Policy(mdp)
         policy_is_stable = 0
         i = 0
-        while policy_is_stable < stable_count:
+        while policy_is_stable < stable_count and i < maximum_iteration:
             mdp = policy_evaluation_method(
                 mdp,
                 old_policy,
                 discount_factor,
                 exploration_ratio,
-                episodes_count)
+                episodes_count,
+                maximum_steps)
             new_policy = QFunctionHelpers.get_policy_using_max_qfunction_from_mdp(mdp, discount_factor)
             if PolicyHelpers.are_similar(old_policy, new_policy):
                 policy_is_stable = policy_is_stable + 1
@@ -146,12 +161,12 @@ class MonteCarloHelpers:
 
     # Note that the exploitation ratio passed into this function is critical. The exploitation ratio
     # + the exploration ratio = 1. Without exploration, the policy might end up being stuck in just one place and never
-    # finish the episode. Another solution is to limit the number of states we visit per episode (in case the policy
-    # has us stuck).
+    # finish the episode. That's why an episode is cut after maximum_steps. The current estimate of the state it stopped
+    # in then stands in for the rest of the return.
     @staticmethod
-    def __perform_episode(mdp, policy, exploration_ratio):
+    def __perform_episode(mdp, policy, exploration_ratio, maximum_steps):
         state, states_stack, rewards, counts_dict = MonteCarloHelpers.__initialize_iteration(mdp)
-        while not state.is_terminal():
+        while not state.is_terminal() and len(states_stack) < maximum_steps:
             states_stack.append(state)
             MonteCarloHelpers.__put_or_add_value_to_dict(counts_dict, state, 1)
             selected_action = MonteCarloHelpers.__get_action(exploration_ratio, policy, state)
